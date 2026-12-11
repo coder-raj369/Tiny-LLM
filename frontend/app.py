@@ -11,7 +11,9 @@ st.set_page_config(page_title="Quantum Q&A", page_icon="Q", layout="centered")
 st.title("Quantum Computing Q&A")
 st.caption("A deliberately small domain-specialized language model")
 
-prompt = st.text_area("Question", height=140, max_chars=4000, placeholder="Ask about quantum computing...")
+prompt = st.text_area(
+    "Question", height=140, max_chars=4000, placeholder="Ask about quantum computing..."
+)
 max_tokens = st.slider("Maximum answer tokens", min_value=16, max_value=256, value=100, step=8)
 temperature = st.slider("Temperature", min_value=0.1, max_value=2.0, value=1.0, step=0.1)
 
@@ -26,8 +28,7 @@ if st.button("Generate answer", type="primary", disabled=not prompt.strip()):
         result = response.json()
         st.write(result["output"])
         st.caption(
-            f"{result['tokens_generated']} generated tokens | "
-            f"{result['latency_ms']:.0f} ms"
+            f"{result['tokens_generated']} generated tokens | " f"{result['latency_ms']:.0f} ms"
         )
     except requests.RequestException as exc:
         st.error(f"The inference API is unavailable: {exc}")

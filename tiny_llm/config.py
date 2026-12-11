@@ -3,9 +3,9 @@ Configuration management for Tiny LLM.
 Loads and validates all hyperparameters from config.yaml.
 """
 
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
 import yaml
 
@@ -13,6 +13,7 @@ import yaml
 @dataclass
 class ModelConfig:
     """Model architecture configuration."""
+
     embedding_dim: int = 192
     num_layers: int = 4
     num_heads: int = 6
@@ -27,6 +28,7 @@ class ModelConfig:
 @dataclass
 class TrainConfig:
     """Training hyperparameters."""
+
     batch_size: int = 32
     learning_rate: float = 0.001
     epochs: int = 20
@@ -45,6 +47,7 @@ class TrainConfig:
 @dataclass
 class DataConfig:
     """Data pipeline configuration."""
+
     raw_dir: str = "data/raw"
     processed_dir: str = "data/processed"
     train_ratio: float = 0.7
@@ -59,6 +62,7 @@ class DataConfig:
 @dataclass
 class EvalConfig:
     """Evaluation configuration."""
+
     compute_perplexity: bool = True
     compute_bleu: bool = False
     compute_semantic_similarity: bool = True
@@ -72,6 +76,7 @@ class EvalConfig:
 @dataclass
 class ExperimentConfig:
     """Experiment tracking configuration."""
+
     backend: str = "mlflow"
     tracking_uri: str = "file://./mlruns"
     experiment_name: str = "tiny_llm_v1"
@@ -83,6 +88,7 @@ class ExperimentConfig:
 @dataclass
 class InferenceConfig:
     """Inference configuration."""
+
     max_tokens: int = 100
     temperature: float = 1.0
     top_k: int = 40
@@ -94,6 +100,7 @@ class InferenceConfig:
 @dataclass
 class APIConfig:
     """API server configuration."""
+
     host: str = "0.0.0.0"
     port: int = 8000
     reload: bool = False
@@ -103,6 +110,7 @@ class APIConfig:
 @dataclass
 class LoggingConfig:
     """Logging configuration."""
+
     level: str = "INFO"
     format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     log_dir: str = "logs"
@@ -111,6 +119,7 @@ class LoggingConfig:
 @dataclass
 class Config:
     """Complete configuration object."""
+
     model: ModelConfig
     training: TrainConfig
     data: DataConfig
@@ -139,13 +148,13 @@ class Config:
 def load_config(config_path: Optional[str] = None) -> Config:
     """
     Load configuration from YAML file.
-    
+
     Args:
         config_path: Path to config.yaml. If None, uses default location.
-    
+
     Returns:
         Config object with all settings.
-    
+
     Raises:
         FileNotFoundError: If config file not found.
         ValueError: If config is invalid.
@@ -154,21 +163,22 @@ def load_config(config_path: Optional[str] = None) -> Config:
         config_path = Path(__file__).parent.parent / "config.yaml"
     else:
         config_path = Path(config_path)
-    
+
     if not config_path.exists():
         raise FileNotFoundError(f"Config file not found: {config_path}")
-    
+
     with open(config_path, "r") as f:
         config_dict = yaml.safe_load(f)
-    
+
     if config_dict is None:
         raise ValueError("Config file is empty")
-    
+
     try:
         data_config = DataConfig(**config_dict.get("data", {}))
-        if abs(
-            data_config.train_ratio + data_config.val_ratio + data_config.test_ratio - 1.0
-        ) > 1e-6:
+        if (
+            abs(data_config.train_ratio + data_config.val_ratio + data_config.test_ratio - 1.0)
+            > 1e-6
+        ):
             raise ValueError("data split ratios must sum to 1.0")
 
         config = Config(
@@ -180,7 +190,7 @@ def load_config(config_path: Optional[str] = None) -> Config:
             inference=InferenceConfig(**config_dict.get("inference", {})),
             api=APIConfig(**config_dict.get("api", {})),
             logging=LoggingConfig(**config_dict.get("logging", {})),
-            paths=config_dict.get("paths", {})
+            paths=config_dict.get("paths", {}),
         )
         return config
     except (TypeError, ValueError) as e:

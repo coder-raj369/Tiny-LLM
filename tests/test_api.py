@@ -1,11 +1,10 @@
 """Contract tests for the HTTP API."""
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from tiny_llm.api.server import app, loader
 from tiny_llm.config import load_config
-
 
 client = TestClient(app)
 

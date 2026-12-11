@@ -18,17 +18,27 @@ RUNS_DIR = PROJECT_ROOT / "runs"
 EXPERIMENTS_DIR = PROJECT_ROOT / "experiments"
 
 # Create directories if they don't exist
-for directory in [DATA_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR, CHECKPOINT_DIR, LOGS_DIR, RUNS_DIR, EXPERIMENTS_DIR]:
+for directory in [
+    DATA_DIR,
+    RAW_DATA_DIR,
+    PROCESSED_DATA_DIR,
+    CHECKPOINT_DIR,
+    LOGS_DIR,
+    RUNS_DIR,
+    EXPERIMENTS_DIR,
+]:
     directory.mkdir(parents=True, exist_ok=True)
 
 
 class Domain(str, Enum):
     """Supported domains."""
+
     QUANTUM_COMPUTING = "quantum_computing"
 
 
 class DataSplit(str, Enum):
     """Data splits."""
+
     TRAIN = "train"
     VAL = "val"
     TEST = "test"
@@ -36,6 +46,7 @@ class DataSplit(str, Enum):
 
 class SamplingStrategy(str, Enum):
     """Text generation sampling strategies."""
+
     GREEDY = "greedy"
     TOP_K = "top_k"
     TOP_P = "top_p"

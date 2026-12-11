@@ -42,10 +42,8 @@ class APIMetrics:
             f"tiny_llm_http_request_latency_ms_total {snapshot['latency_total_ms']:.3f}",
         ]
         for status_code, count in sorted(snapshot["status_counts"].items()):
-            lines.append(
-                f'tiny_llm_http_responses_total{{status_code="{status_code}"}} {count}'
-            )
+            lines.append(f'tiny_llm_http_responses_total{{status_code="{status_code}"}} {count}')
         for route, count in sorted(snapshot["route_counts"].items()):
-            escaped_route = route.replace('\\', '\\\\').replace('"', '\\"')
+            escaped_route = route.replace("\\", "\\\\").replace('"', '\\"')
             lines.append(f'tiny_llm_http_route_requests_total{{route="{escaped_route}"}} {count}')
         return "\n".join(lines) + "\n"

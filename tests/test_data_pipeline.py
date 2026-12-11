@@ -12,7 +12,11 @@ def test_prepare_demo_dataset_creates_valid_splits(tmp_path):
         path = output_dir / f"{split}.jsonl"
         assert path.exists(), f"Missing {split} split"
 
-        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
         assert len(rows) > 0
         for row in rows:
             assert {"question", "answer"}.issubset(row)

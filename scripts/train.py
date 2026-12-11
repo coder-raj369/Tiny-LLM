@@ -14,20 +14,21 @@ Make sure you have prepared training data in:
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import torch
-import yaml
 
-import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run from a clone without `pip install -e .`
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1])
+)  # run from a clone without `pip install -e .`
 
 from tiny_llm.config import load_config
-from tiny_llm.constants import CHECKPOINT_DIR, PROCESSED_DATA_DIR
-from tiny_llm.models import Transformer, BPETokenizer
-from tiny_llm.data import TinyLLMDataset, create_data_loaders, prepare_demo_dataset
-from tiny_llm.training import Trainer
+from tiny_llm.constants import CHECKPOINT_DIR
+from tiny_llm.data import create_data_loaders, prepare_demo_dataset
 from tiny_llm.logging_config import TRAIN_LOGGER
+from tiny_llm.models import BPETokenizer, Transformer
+from tiny_llm.training import Trainer
 
 
 def main():
@@ -36,13 +37,15 @@ def main():
     parser.add_argument("--config", type=str, default="config.yaml", help="Config file path")
     parser.add_argument("--device", type=str, default="cpu", help="Device (cpu, cuda, mps)")
     args = parser.parse_args()
-    
+
     # Load config
     config = load_config(args.config)
     TRAIN_LOGGER.info(f"Loaded config from {args.config}")
     TRAIN_LOGGER.info(f"Model: {config.model.num_layers} layers, {config.model.embedding_dim} dims")
-    TRAIN_LOGGER.info(f"Training: {config.training.epochs} epochs, lr={config.training.learning_rate}")
-    
+    TRAIN_LOGGER.info(
+        f"Training: {config.training.epochs} epochs, lr={config.training.learning_rate}"
+    )
+
     # Determine device
     if args.device == "mps" and torch.backends.mps.is_available():
         device = "mps"
@@ -53,7 +56,7 @@ def main():
     else:
         device = "cpu"
         TRAIN_LOGGER.info("Using CPU")
-    
+
     train_path = Path(config.data.processed_dir) / "train.jsonl"
     val_path = Path(config.data.processed_dir) / "val.jsonl"
     test_path = Path(config.data.processed_dir) / "test.jsonl"
@@ -86,7 +89,7 @@ def main():
 
     tokenizer.train(texts, num_merges=max(64, min(512, config.model.vocab_size - 100)))
     TRAIN_LOGGER.info(f"Tokenizer vocab size: {tokenizer.get_vocab_size()}")
-    
+
     # Create data loaders
     TRAIN_LOGGER.info("Creating data loaders...")
     train_loader, val_loader, _ = create_data_loaders(
@@ -97,10 +100,10 @@ def main():
         batch_size=config.training.batch_size,
         context_length=config.model.context_length,
     )
-    
+
     TRAIN_LOGGER.info(f"Train batches: {len(train_loader)}")
     TRAIN_LOGGER.info(f"Val batches: {len(val_loader)}")
-    
+
     # Initialize model
     TRAIN_LOGGER.info("Initializing model...")
     model = Transformer(
@@ -111,10 +114,10 @@ def main():
         context_length=config.model.context_length,
         dropout=config.model.dropout,
     )
-    
+
     model_info = model.get_model_info()
     TRAIN_LOGGER.info(f"Model parameters: {model_info['total_parameters_millions']:.2f}M")
-    
+
     # Initialize trainer
     trainer = Trainer(
         model=model,
@@ -124,7 +127,7 @@ def main():
         device=device,
         log_every=config.experiment_tracking.log_metrics_every,
     )
-    
+
     # Train
     results = trainer.train()
 
