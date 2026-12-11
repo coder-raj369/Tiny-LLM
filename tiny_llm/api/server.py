@@ -21,7 +21,7 @@ CONFIG = load_config()
 CHECKPOINT_PATH = os.getenv(
     "TINY_LLM_CHECKPOINT", str(Path("checkpoints") / "best_model.pt")
 )
-TOKENIZER_PATH = os.getenv("TINY_LLM_TOKENIZER", str(Path("models") / "tokenizer.json"))
+TOKENIZER_PATH = os.getenv("TINY_LLM_TOKENIZER", str(Path("checkpoints") / "tokenizer.json"))
 DEVICE = os.getenv("TINY_LLM_DEVICE", CONFIG.training.device)
 
 loader = ModelLoader(

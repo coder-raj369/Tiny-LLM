@@ -97,34 +97,26 @@ make install-dev
 
 ### 1. Data Preparation
 ```bash
-# Download raw training data (from curated sources)
-make data-download
-
-# Process, validate, and split (train/val/test)
+# Writes data/processed/{train,val,test}.jsonl
 make data-process
-
-# Check: data/processed/{train,val,test}.jsonl created
-ls data/processed/
 ```
+> **Note:** this currently writes a *demo* dataset (46 unique pairs built from 15 hand-written
+> Q&As). It proves the pipeline runs; it cannot measure answer quality. Replace it with a real,
+> licensed quantum-computing Q&A set in the same JSONL format (`{"question": ..., "answer": ...}`).
 
 ### 2. Training
 ```bash
-# Train with default config (config.yaml)
-make train
-
-# Logs: runs/{timestamp}/ contains config, metrics, checkpoint
-
-# View runs
-ls runs/
+make train   # python scripts/train.py --config config.yaml
 ```
+Each run writes `runs/{run_id}/` (config + results JSON) and `checkpoints/{run_id}/` (per-epoch
+checkpoints, `best_model.pt`, `tokenizer.json`). The best checkpoint and tokenizer are also copied
+to `checkpoints/best_model.pt` and `checkpoints/tokenizer.json`, which the API and eval use.
 
 ### 3. Evaluation
 ```bash
-# Evaluate on test set
-make eval
-
-# Output: eval/eval_report.json with metrics + qualitative scores
+make eval    # python -m tiny_llm.eval.evaluator
 ```
+Writes `eval/eval_report.json`: test loss, perplexity and 5 sample generations.
 
 ### 4. API Serving
 ```bash
@@ -149,172 +141,42 @@ make frontend
 
 ```
 Tiny-LLM/
-├── config.yaml                      # Single source of truth for hyperparams
-├── Makefile                         # Task automation
-├── README.md                        # This file
-├── LICENSE                          # MIT
-├── requirements.txt                 # Dependencies (pinned versions)
-├── pyproject.toml                   # Project metadata + extras
-│
-├── tiny_llm/                        # Main package
-│   ├── __init__.py
-│   ├── config.py                    # Config loading & dataclasses
-│   ├── constants.py                 # Domain constants, paths
-│   │
-│   ├── models/                      # Model definitions
-│   │   ├── __init__.py
-│   │   ├── transformer.py           # Core transformer architecture
-│   │   ├── tokenizer.py             # BPE tokenizer
-│   │   └── utils.py                 # Model utilities (param counting, etc.)
-│   │
-│   ├── data/                        # Data pipeline
-│   │   ├── __init__.py
-│   │   ├── downloader.py            # Fetch raw data from sources
-│   │   ├── processor.py             # Clean, validate, split data
-│   │   ├── loader.py                # PyTorch DataLoader
-│   │   └── validator.py             # Data quality checks
-│   │
-│   ├── training/                    # Training pipeline
-│   │   ├── __init__.py
-│   │   ├── trainer.py               # Main training loop
-│   │   ├── optimizer.py             # Optimizer setup
-│   │   └── checkpointing.py         # Save/load checkpoints
-│   │
-│   ├── eval/                        # Evaluation
-│   │   ├── __init__.py
-│   │   ├── metrics.py               # Perplexity, BLEU, semantic sim, etc.
-│   │   ├── evaluator.py             # Run eval pipeline
-│   │   └── qualitative.py           # Manual scoring utils
-│   │
-│   ├── inference/                   # Inference engine
-│   │   ├── __init__.py
-│   │   ├── model_loader.py          # Load checkpoint + cache
-│   │   ├── generator.py             # Generate text (sampling, etc.)
-│   │   └── utils.py                 # Tokenization, decoding
-│   │
-│   ├── api/                         # REST API
-│   │   ├── __init__.py
-│   │   ├── server.py                # FastAPI app
-│   │   ├── schemas.py               # Pydantic models
-│   │   └── middleware.py            # Logging, error handling
-│   │
-│   └── logging_config.py            # Structured logging setup
-│
-├── frontend/                        # Streamlit UI
-│   ├── __init__.py
-│   └── app.py                       # Main UI code
-│
-├── tests/                           # Test suite
-│   ├── __init__.py
-│   ├── test_model.py                # Model tests
-│   ├── test_training.py             # Training pipeline tests
-│   ├── test_data.py                 # Data loading tests
-│   ├── test_inference.py            # Inference tests
-│   └── test_api.py                  # API endpoint tests
-│
-├── data/
-│   ├── raw/                         # Raw source data (gitignored)
-│   ├── processed/                   # Processed splits (gitignored, versioned with DVC)
-│   └── validation_report.json       # Data quality report
-│
-├── checkpoints/                     # Model checkpoints (gitignored)
-│   ├── best_model.pt
-│   └── {run_id}/epoch_*.pt
-│
-├── runs/                            # Training run logs (gitignored, versioned)
-│   ├── {timestamp}_config.json
-│   ├── {timestamp}_metrics.json
-│   └── {timestamp}_eval_report.json
-│
-├── experiments/                     # Experiment tracking
-│   ├── results_summary.csv          # Run comparison table
-│   └── mlruns/                      # MLflow artifacts (if using MLflow)
-│
-├── logs/                            # Application logs
-│   ├── train.log
-│   └── inference.log
-│
-├── .github/workflows/
-│   ├── test.yml                     # CI: Run tests on every push
-│   └── lint.yml                     # Linting checks
-│
-└── .gitignore                       # Standard Python + custom patterns
+├── config.yaml                 # Hyperparameters (single source of truth)
+├── Makefile                    # Task automation
+├── requirements.txt / pyproject.toml
+├── Dockerfile / docker-compose.yml
+├── scripts/
+│   ├── train.py                # Training entry point
+│   └── benchmark_api.py        # API latency benchmark
+├── tiny_llm/
+│   ├── config.py  constants.py  logging_config.py
+│   ├── models/                 # transformer.py, tokenizer.py (BPE)
+│   ├── data/                   # processor.py (demo data + splits), loader.py, validator.py
+│   ├── training/trainer.py     # Loop, warmup, clipping, early stopping, checkpoints
+│   ├── eval/evaluator.py       # Loss, perplexity, samples; CLI entry point
+│   ├── inference/              # model_loader.py, generator.py
+│   └── api/                    # server.py (FastAPI), schemas.py, metrics.py
+├── frontend/app.py             # Streamlit UI
+├── tests/                      # test_model.py, test_api.py, test_data_pipeline.py
+└── .github/workflows/test.yml  # CI: lint (ruff) + tests
 ```
 
----
+## Status
 
-## Key Components (Phase 0–1)
+**Built and working:** transformer + BPE tokenizer, data splits, training with checkpointing and
+run logs, an eval command, FastAPI server (`/health`, `/ready`, `/generate`, `/metrics`), Streamlit
+UI, latency benchmark, Docker, CI.
 
-### Phase 0: Scoping & Architecture
+**Not built yet** (from the original plan):
+- A real training dataset (only demo data exists) and a data downloader.
+- Experiment tracking with MLflow (`config.yaml` names it, but runs are logged as JSON only).
+- Semantic-similarity and BLEU metrics, the qualitative rubric, and the DistilGPT-2 baseline.
+- Several runs compared in `experiments/results_summary.csv`.
+- A model that has learned anything: with the demo data (1 batch per epoch, 20 steps total) the
+  500-step warmup never finishes, so loss stays near random. Train on real data, or lower
+  `warmup_steps`, before judging quality.
 
-**Spec:**
-- **Input:** Quantum computing question (≤256 tokens)
-- **Output:** Coherent, factually correct answer (≤512 tokens)
-- **Acceptance:** ≥70% correctness on 50–100 held-out Q&A pairs
-- **Deployment:** REST API + Streamlit UI, <2s latency on CPU
-- **Model:** 4 layers, 6 heads, 192 dims, 256 context, ~3–5MB
-
-**See:** [config.yaml](config.yaml) (single source of truth for hyperparams)
-
----
-
-### Phase 1: Data & Model
-
-#### Data Pipeline
-- **Sources:** Textbooks, arXiv abstracts, Stack Exchange, curated Q&A pairs, licensed datasets
-- **Licensing:** All data verified for CC-BY or similar; sources documented
-- **Versioning:** DVC (optional) or Git LFS for reproducibility
-- **Splits:** 70% train, 15% val, 15% test (fixed seed)
-- **Validation:** Format checks, token counts, deduplication, OOV analysis
-
-**Files:**
-- [tiny_llm/data/downloader.py](tiny_llm/data/downloader.py) — Fetch data
-- [tiny_llm/data/processor.py](tiny_llm/data/processor.py) — Clean & split
-- [tiny_llm/data/validator.py](tiny_llm/data/validator.py) — Quality assurance
-
-#### Model
-- **Architecture:** 4 transformer layers, 6 attention heads, 192 embedding dims
-- **Context:** 256 tokens
-- **Vocab:** BPE tokenizer, 2000 tokens
-- **Parameters:** ~3–5MB
-- **Training:** Adam, warmup, gradient clipping, early stopping
-
-**Files:**
-- [tiny_llm/models/transformer.py](tiny_llm/models/transformer.py) — Transformer definition
-- [tiny_llm/models/tokenizer.py](tiny_llm/models/tokenizer.py) — BPE tokenizer
-
-#### Training Pipeline
-- **Config:** [config.yaml](config.yaml) (versioned, reproducible)
-- **Checkpointing:** Epoch-based + best model tracking
-- **Experiment Tracking:** MLflow (local, free) or JSON logging
-- **Logging:** Structured, per-step metrics
-
-**Files:**
-- [tiny_llm/training/trainer.py](tiny_llm/training/trainer.py) — Main loop
-- [tiny_llm/training/optimizer.py](tiny_llm/training/optimizer.py) — AdamW setup
-- [tiny_llm/training/checkpointing.py](tiny_llm/training/checkpointing.py) — Save/load
-
-#### Evaluation
-- **Metrics:** Perplexity, semantic similarity (if reference answers), custom domain metrics
-- **Qualitative:** Hand-scored correctness/clarity/coherence rubric (~20–50 examples)
-- **Failure Analysis:** Root-cause categorization of errors
-- **Baseline Comparison:** vs. DistilGPT-2 or 2-layer baseline
-
-**Files:**
-- [tiny_llm/eval/metrics.py](tiny_llm/eval/metrics.py) — Metric implementations
-- [tiny_llm/eval/evaluator.py](tiny_llm/eval/evaluator.py) — Eval pipeline
-- [eval/eval_report.json](eval/eval_report.json) — Results (example)
-
-#### Experiment Tracking
-- **Backend:** MLflow (or JSON if preferred)
-- **Logged:** Config, hyperparams, train/val/test loss, eval metrics, git commit hash
-- **Comparison:** results_summary.csv (all runs ranked)
-- **Best Model:** Pinned for inference
-
-**Files:**
-- [experiments/results_summary.csv](experiments/results_summary.csv) — Run comparison
-
----
+**Spec targets** (not yet measured): ≥70% correctness on 50–100 held-out Q&A pairs, <2 s latency on CPU.
 
 ## Reproducibility
 
@@ -329,7 +191,7 @@ Example:
 ```bash
 # Load run from 3 weeks ago
 git checkout abc123
-python -m tiny_llm.training.train
+python scripts/train.py --config config.yaml
 
 # Or load a specific checkpoint
 python -c "import torch; ckpt = torch.load('checkpoints/run_001/epoch_15.pt'); print(ckpt['config'])"
@@ -390,49 +252,17 @@ docker-compose up
 
 ## Interview Talking Points
 
-1. **"I scoped the project in a spec."** One-pager: exact input/output, acceptance criteria, latency budget, deployment target. No surprises later.
-
-2. **"Data is the bottleneck."** Sourced from 3 licensed sources, deduplicated, validated, split with fixed seed. Can reproduce exact dataset from git.
-
-3. **"Config is king."** Hyperparams live in `config.yaml`, not code. Every run logs its config; any checkpoint is reproducible.
-
-4. **"I tracked experiments systematically."** 5+ runs logged (baseline, different LR, different depth). Comparison table shows which was best and why.
-
-5. **"Model is intentionally tiny."** 4 layers, 192 dims—I measured it fits in 8GB RAM, trains in hours. Chose PyTorch because I know it; no framework-hopping for resume.
-
-6. **"Eval is more than loss numbers."** Perplexity + semantic similarity + manual rubric (correctness/clarity/coherence). Failure analysis: 3 hallucinations, 2 OOD. Not just "loss = 2.5."
-
-7. **"API & serving are tested."** FastAPI with auto-docs, health checks, structured logging. Tests run in CI on every commit.
-
-8. **"Reproducibility is built in."** Fixed seed, pinned versions in requirements.txt, checkpoints include config. Interviewer can clone and train in one command.
-
----
-
-## Next Steps (Phase 5–7)
-
-- **Phase 5:** Docker Compose, CI/CD, cloud deployment (DigitalOcean)
-- **Phase 6:** Monitoring, alerting, error handling
-- **Phase 7:** Versioning, docs, continuous evaluation
-
----
-
-## Contributing & Development
-
-See [DEVELOPMENT.md](DEVELOPMENT.md) (forthcoming) for contributor guidelines.
+1. **"I scoped the project in a spec."** Exact input/output, acceptance criteria, latency budget, deployment target.
+2. **"Config is king."** Hyperparams live in `config.yaml`; every run logs its config and every checkpoint carries it.
+3. **"Model is intentionally tiny."** 4 layers, 192 dims, trains on a laptop CPU.
+4. **"API & serving are tested."** FastAPI with validation, health/readiness checks, Prometheus-style metrics; tests run in CI.
+5. **"Reproducibility is built in."** Fixed seed, pinned versions in `requirements.txt`, one command per stage.
 
 ---
 
 ## License
 
 MIT License. See [LICENSE](LICENSE).
-
----
-
-## Questions?
-
-- **Model questions:** See [models/README.md](models/README.md)
-- **Data questions:** See [data/README.md](data/README.md)
-- **API questions:** See [api/README.md](api/README.md)
 
 ---
 

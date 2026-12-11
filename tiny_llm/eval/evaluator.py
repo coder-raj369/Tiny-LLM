@@ -5,6 +5,7 @@ Computes metrics and generates evaluation reports.
 
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 
@@ -90,7 +91,7 @@ class Evaluator:
         
         for prompt in test_prompts:
             # Encode prompt
-            token_ids = tokenizer.encode(prompt, add_special_tokens=True)
+            token_ids = [tokenizer.special_tokens["<bos>"]] + tokenizer.encode(prompt)
             token_ids = torch.tensor([token_ids], dtype=torch.long).to(self.device)
             
             # Generate
@@ -142,7 +143,7 @@ class Evaluator:
         report = {
             "test_loss": test_loss,
             "test_perplexity": test_perplexity,
-            "timestamp": str(Path(__file__).parent),
+            "timestamp": datetime.now().isoformat(timespec="seconds"),
         }
         
         # Generate samples
@@ -162,3 +163,36 @@ class Evaluator:
         EVAL_LOGGER.info(f"Test Perplexity: {test_perplexity:.4f}")
         
         return report
+
+
+def main() -> None:
+    """Evaluate the published checkpoint on the test split: `python -m tiny_llm.eval.evaluator`."""
+    import argparse
+
+    from tiny_llm.config import load_config
+    from tiny_llm.constants import CHECKPOINT_DIR
+    from tiny_llm.data.loader import TinyLLMDataset
+    from tiny_llm.inference import ModelLoader
+
+    parser = argparse.ArgumentParser(description="Evaluate Tiny LLM on the test split")
+    parser.add_argument("--config", default="config.yaml")
+    parser.add_argument("--checkpoint", default=str(CHECKPOINT_DIR / "best_model.pt"))
+    parser.add_argument("--tokenizer", default=str(CHECKPOINT_DIR / "tokenizer.json"))
+    parser.add_argument("--output", default="eval/eval_report.json")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    model, tokenizer = ModelLoader(args.checkpoint, args.tokenizer, config.model).load()
+    test_path = Path(config.data.processed_dir) / "test.jsonl"
+    dataset = TinyLLMDataset(str(test_path), tokenizer, config.model.context_length)
+    loader = DataLoader(dataset, batch_size=config.training.batch_size)
+    prompts = [f"Q: {row['question']}\nA:" for row in dataset.samples[:5]]
+
+    report = Evaluator(model).generate_report(loader, tokenizer, prompts, args.output)
+    report["checkpoint"] = args.checkpoint
+    report["num_test_examples"] = len(dataset)
+    Path(args.output).write_text(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

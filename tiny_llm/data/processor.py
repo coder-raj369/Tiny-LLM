@@ -7,9 +7,85 @@ import json
 import random
 from pathlib import Path
 from typing import List, Dict, Tuple
-from collections import Counter
 
 from tiny_llm.logging_config import DATA_LOGGER
+
+
+def prepare_demo_dataset(
+    output_dir: str | Path = "data/processed",
+    seed: int = 42,
+    num_examples: int = 200,
+) -> Dict[str, Path]:
+    """Create a small demo quantum-computing Q&A dataset and split it into train/val/test."""
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    question_templates = [
+        "What is a qubit in quantum computing?",
+        "How does superposition differ from classical bits?",
+        "What is quantum entanglement and why is it important?",
+        "Explain the idea of quantum interference in simple terms.",
+        "What is the purpose of a quantum gate?",
+        "How does a quantum circuit differ from a classical circuit?",
+        "What is a Hadamard gate used for?",
+        "Why is measurement in quantum computing probabilistic?",
+        "What is the difference between a pure state and a mixed state?",
+        "How is amplitudes related to measurement probabilities?",
+        "What is the role of phase in quantum algorithms?",
+        "Why are quantum computers useful for specific optimization problems?",
+        "What is the no-cloning theorem?",
+        "How does decoherence affect quantum computations?",
+        "What is a quantum oracle in algorithm design?",
+    ]
+
+    answer_templates = [
+        "A qubit is the basic unit of quantum information. Unlike a classical bit, it can exist in a superposition of states before measurement.",
+        "Superposition means a quantum system can be in a combination of basis states at once. Measurement collapses this distribution to one outcome according to probability amplitudes.",
+        "Quantum entanglement links the states of multiple qubits so that their outcomes are correlated even when separated. It is a key resource in quantum communication and algorithms.",
+        "Quantum interference lets probability amplitudes add or cancel, which is the basis of many quantum algorithms such as Grover and QAOA.",
+        "A quantum gate is a unitary operation that rotates or transforms the state of qubits, analogous to a logic gate in classical computing.",
+        "Quantum circuits sequence gates and measurements, while classical circuits operate with deterministic bit values and logic.",
+        "The Hadamard gate creates superposition by mapping |0> to (|0> + |1>)/sqrt(2) and |1> to (|0> - |1>)/sqrt(2).",
+        "Measurement in quantum computing yields a probabilistic outcome because the state is described by amplitudes, and the act of measurement projects onto a basis state.",
+        "A pure state is described by a single state vector, while a mixed state represents classical uncertainty over several pure states and is described by a density matrix.",
+        "The squared magnitudes of probability amplitudes give measurement probabilities, so phase differences can significantly affect interference patterns.",
+        "Phase encodes relative sign or angle information between basis states, and quantum algorithms can exploit this to amplify desired outcomes.",
+        "Quantum computers are especially compelling for problems with structured search, simulation, and optimization aspects where quantum parallelism and interference provide an advantage.",
+        "The no-cloning theorem states that an arbitrary unknown quantum state cannot be copied exactly, which is crucial for secure communication and algorithm design.",
+        "Decoherence causes unwanted interaction with the environment, destroying phase coherence and limiting reliable computation on noisy hardware.",
+        "A quantum oracle is a black-box subroutine that encodes a problem as a reversible unitary transformation, often used in search and decision algorithms.",
+    ]
+
+    rng = random.Random(seed)
+    examples: List[Dict[str, str]] = []
+    for idx in range(num_examples):
+        question = question_templates[idx % len(question_templates)]
+        answer = answer_templates[idx % len(answer_templates)]
+        if idx % 7 == 0:
+            question = f"{question} Explain in a concise way."
+        if idx % 11 == 0:
+            answer = f"{answer} In practice, this matters because quantum algorithms exploit amplitude interference and state correlations."
+        examples.append({"question": question, "answer": answer})
+
+    examples, _ = DataProcessor.remove_duplicates(examples)
+    rng.shuffle(examples)
+    train_count = int(len(examples) * 0.7)
+    val_count = int(len(examples) * 0.15)
+
+    splits = {
+        "train": examples[:train_count],
+        "val": examples[train_count : train_count + val_count],
+        "test": examples[train_count + val_count :],
+    }
+
+    created: Dict[str, Path] = {}
+    for split_name, rows in splits.items():
+        path = output_path / f"{split_name}.jsonl"
+        DataProcessor.save_qa_pairs(rows, str(path))
+        created[split_name] = path
+
+    DATA_LOGGER.info("Prepared demo dataset %s with splits=%s", output_path, sorted(created))
+    return created
 
 
 class DataProcessor:
@@ -191,3 +267,7 @@ class DataProcessor:
                         f"min={stats['min_answer_words']}, max={stats['max_answer_words']}")
         
         return stats
+
+
+if __name__ == "__main__":
+    prepare_demo_dataset()

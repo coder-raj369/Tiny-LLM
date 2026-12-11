@@ -28,6 +28,7 @@ class Trainer:
         val_loader: DataLoader,
         config: TrainConfig,
         device: str = "cpu",
+        log_every: int = 100,
     ):
         """
         Initialize trainer.
@@ -44,6 +45,7 @@ class Trainer:
         self.val_loader = val_loader
         self.config = config
         self.device = torch.device(device)
+        self.log_every = log_every
         
         # Move model to device
         self.model.to(self.device)
@@ -123,7 +125,7 @@ class Trainer:
             total_loss += loss.item()
             num_batches += 1
             
-            if (batch_idx + 1) % self.config.log_metrics_every == 0 or (batch_idx + 1) == len(self.train_loader):
+            if (batch_idx + 1) % self.log_every == 0 or (batch_idx + 1) == len(self.train_loader):
                 avg_loss = total_loss / num_batches
                 TRAIN_LOGGER.info(
                     f"Epoch {epoch + 1}/{self.config.epochs} | "

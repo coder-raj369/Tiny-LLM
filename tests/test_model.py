@@ -78,10 +78,9 @@ def test_tokenizer_encode_decode():
     texts = ["hello world"] * 5
     tokenizer.train(texts, num_merges=20)
     
-    original_text = "hello"
-    encoded = tokenizer.encode(original_text)
+    original_text = "hello world"
+    encoded = tokenizer.encode(original_text, add_special_tokens=True)
     decoded = tokenizer.decode(encoded, skip_special_tokens=True)
-    
-    # Should decode to something (not exactly same due to BPE, but should be similar)
-    assert decoded is not None
-    assert len(decoded) > 0
+
+    # Word boundaries must survive the round trip
+    assert decoded == original_text
