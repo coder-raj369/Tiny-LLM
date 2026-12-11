@@ -204,7 +204,8 @@ def write_rubric_sheet(rows: List[Dict], rubric: List[str], path: Path) -> None:
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=RUBRIC_FIELDS + list(rubric))
         writer.writeheader()
-        writer.writerows({k: r.get(k, "") for k in RUBRIC_FIELDS} for r in rows)
+        for r in rows:
+            writer.writerow({**{k: r.get(k, "") for k in RUBRIC_FIELDS}, "reference": r.get("answer", r.get("reference", ""))})
 
 
 def score_rubric_sheet(path: Path, rubric: List[str], correct_threshold: int = 4) -> Dict:

@@ -83,3 +83,13 @@ def test_tokenizer_encode_decode():
 
     # Word boundaries must survive the round trip
     assert decoded == original_text
+
+
+def test_tokenizer_decode_restores_punctuation_spacing():
+    tokenizer = BPETokenizer(vocab_size=200)
+    text = "you're right, a qubit (two-level) is not a bit."
+    tokenizer.train([text] * 3, num_merges=50)
+    assert (
+        tokenizer.decode(tokenizer.encode(text))
+        == "you're right, a qubit (two - level) is not a bit."
+    )

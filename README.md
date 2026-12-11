@@ -177,22 +177,49 @@ Tiny-LLM/
 └── .github/workflows/test.yml  # CI: ruff, black, pytest
 ```
 
-## Status
+## Status and Results
 
-**Built and working:** transformer + BPE tokenizer, data splits, training with checkpointing and
-run logs, an eval command, FastAPI server (`/health`, `/ready`, `/generate`, `/metrics`), Streamlit
-UI, latency benchmark, Docker, CI.
+Everything in the plan is built: real data pipeline, training with run tracking (CSV + optional
+MLflow), evaluation (perplexity, BLEU-4, word F1, embedding similarity, distilgpt2 baseline,
+rubric sheet), FastAPI server, Streamlit UI, latency benchmark, Docker, CI.
 
-**Not built yet** (from the original plan):
-- A real training dataset (only demo data exists) and a data downloader.
-- Experiment tracking with MLflow (`config.yaml` names it, but runs are logged as JSON only).
-- Semantic-similarity and BLEU metrics, the qualitative rubric, and the DistilGPT-2 baseline.
-- Several runs compared in `experiments/results_summary.csv`.
-- A model that has learned anything: with the demo data (1 batch per epoch, 20 steps total) the
-  500-step warmup never finishes, so loss stays near random. Train on real data, or lower
-  `warmup_steps`, before judging quality.
+**Training runs** (from [experiments/results_summary.csv](experiments/results_summary.csv), all at
+commit `94dd589`, 20 epochs, Apple M2 MPS, ranked by validation loss):
 
-**Spec targets** (not yet measured): ≥70% correctness on 50–100 held-out Q&A pairs, <2 s latency on CPU.
+| Run | Layers | LR | Val perplexity | Test perplexity | Params |
+|---|---|---|---|---|---|
+| deep-6layer | 6 | 1e-3 | 18.24 | 18.74 | 3.5M |
+| **main-4layer** (served) | 4 | 1e-3 | 18.97 | 19.47 | 2.6M |
+| baseline-2layer | 2 | 1e-3 | 20.57 | 21.14 | 1.7M |
+| lr-3e-4 | 4 | 3e-4 | 23.57 | 24.13 | 2.6M |
+
+Validation loss was still falling at epoch 20 in every run, so longer training should help.
+(The `minutes` column is wall-clock time; the lr-3e-4 run includes a long pause while the laptop
+was idle.)
+
+**Answer quality** (`make eval`, main-4layer, 200 test questions, temperature 1.0, 100 tokens):
+
+| Model | BLEU-4 | Word F1 | Embedding similarity |
+|---|---|---|---|
+| Tiny LLM (main-4layer) | 1.82 | 0.259 | 0.320 |
+| distilgpt2, zero-shot | 1.25 | 0.204 | 0.277 |
+
+**Rubric** (20 test answers, [experiments/rubric_scored_by_claude.csv](experiments/rubric_scored_by_claude.csv);
+scored by an AI assistant, not yet by a person): correctness 1.05 / 5, clarity 1.4, coherence 1.2;
+**0 of 20 correct**. The model writes fluent-sounding quantum-computing jargon and notation, but
+the content is not right.
+
+**Latency** (`scripts/benchmark_api.py`, 20 requests, CPU, M2): 100-token answer p50 207 ms,
+p95 229 ms; 32-token answer p95 65 ms.
+
+**Against the spec:**
+- <2 s latency on CPU: **met** (p95 0.23 s).
+- ≥70% correctness on 50–100 held-out pairs: **not met** (0/20 on the AI-scored rubric). A
+  2.6M-parameter model trained from scratch on 6k Q&A pairs learns the domain's language but
+  not facts. Closing that gap needs a much larger model or a pretrained one fine-tuned on this
+  data; hand-scoring 50–100 answers is still to do.
+
+**Data:** Quantum Computing Stack Exchange, CC BY-SA 4.0 (see Data Preparation above).
 
 ## Reproducibility
 
@@ -269,10 +296,12 @@ docker-compose up
 ## Interview Talking Points
 
 1. **"I scoped the project in a spec."** Exact input/output, acceptance criteria, latency budget, deployment target.
-2. **"Config is king."** Hyperparams live in `config.yaml`; every run logs its config and every checkpoint carries it.
-3. **"Model is intentionally tiny."** 4 layers, 192 dims, trains on a laptop CPU.
-4. **"API & serving are tested."** FastAPI with validation, health/readiness checks, Prometheus-style metrics; tests run in CI.
-5. **"Reproducibility is built in."** Fixed seed, pinned versions in `requirements.txt`, one command per stage.
+2. **"Data is the bottleneck."** 8.8k Q&A pairs from the Stack Exchange dump: licensed (CC BY-SA), attributed, deduplicated, split with a fixed seed, tokenizer fit on train only.
+3. **"Config is king."** Hyperparams live in `config.yaml`; `--set` overrides are logged with every run, and every checkpoint carries its architecture.
+4. **"I tracked experiments systematically."** Four runs (2/4/6 layers, two learning rates) ranked in `results_summary.csv`, each tagged with its git commit.
+5. **"Eval is more than loss numbers."** Perplexity, BLEU, word F1, embedding similarity, a distilgpt2 baseline, and a correctness rubric that shows the honest result: fluent, but not correct.
+6. **"I found and fixed a silent bug."** Labels weren't shifted, so the model learned to copy its input; a regression test now guards next-token targets.
+7. **"API & serving are tested and fast."** FastAPI with validation, health/readiness checks, Prometheus-style metrics; p95 229 ms for a 100-token answer on CPU.
 
 ---
 

@@ -188,6 +188,10 @@ class BPETokenizer:
         # Join tokens
         text = "".join(tokens)
         text = text.replace("<end>", " ")
+        # Encoding drops spacing around punctuation; restore the usual English layout
+        text = re.sub(r" ([,.;:!?)\]}%])", r"\1", text)
+        text = re.sub(r"([(\[{\\]) ", r"\1", text)  # "( x" -> "(x", "\\ psi" -> "\\psi"
+        text = re.sub(r" ?' ?", "'", text)
         return text.strip()
 
     def save(self, path: str):

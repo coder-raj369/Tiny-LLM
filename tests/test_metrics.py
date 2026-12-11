@@ -30,8 +30,10 @@ def test_score_rubric_sheet(tmp_path):
 
     rubric = ["correctness", "clarity", "coherence"]
     path = tmp_path / "sheet.csv"
-    write_rubric_sheet([{"question": "q1"}, {"question": "q2"}, {"question": "q3"}], rubric, path)
+    rows = [{"question": "q1", "answer": "ref1"}, {"question": "q2"}, {"question": "q3"}]
+    write_rubric_sheet(rows, rubric, path)
     lines = path.read_text().splitlines()
+    assert lines[1].startswith("q1,ref1,")  # reference answer is filled in
     # hand-fill two rows, leave the third unscored
     lines[1] = "q1,,,,5,4,4"
     lines[2] = "q2,,,,2,3,3"

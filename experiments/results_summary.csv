@@ -1,0 +1,5 @@
+run_id,name,git_commit,num_layers,embedding_dim,num_heads,learning_rate,epochs_trained,best_val_loss,best_val_perplexity,test_perplexity,minutes
+20261211_200856,deep-6layer,94dd589,6,192,6,0.001,20,2.9036,18.24,18.74,30.21
+20261211_150853,main-4layer,94dd589,4,192,6,0.001,20,2.9429,18.97,19.47,17.77
+20261211_152736,baseline-2layer,94dd589,2,192,6,0.001,20,3.0237,20.57,21.14,10.35
+20261211_153847,lr-3e-4,94dd589,4,192,6,0.0003,20,3.16,23.57,24.13,248.95
