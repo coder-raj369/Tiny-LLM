@@ -97,26 +97,41 @@ make install-dev
 
 ### 1. Data Preparation
 ```bash
-# Writes data/processed/{train,val,test}.jsonl
-make data-process
+make data-download   # ~30 MB Quantum Computing Stack Exchange dump -> data/raw/qa_pairs.jsonl
+make data-process    # filter, dedupe, 70/15/15 split (seed 42) -> data/processed/{train,val,test}.jsonl
 ```
-> **Note:** this currently writes a *demo* dataset (46 unique pairs built from 15 hand-written
-> Q&As). It proves the pipeline runs; it cannot measure answer quality. Replace it with a real,
-> licensed quantum-computing Q&A set in the same JSONL format (`{"question": ..., "answer": ...}`).
+Each pair is a question title plus its accepted answer (or its best answer with score ≥ 1),
+HTML stripped, code blocks removed, cut at a sentence end before 1,000 characters. The
+2024-04 dump gives 8,784 pairs: 6,148 train, 1,317 val, 1,319 test.
+
+**Data license:** Stack Exchange content is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+from the [Stack Exchange data dump](https://archive.org/details/stackexchange). Every pair keeps
+a `source` link to its question for attribution. The data is not committed to this repository.
+Without `data/raw/qa_pairs.jsonl`, `make data-process` writes a small demo set instead.
 
 ### 2. Training
 ```bash
 make train   # python scripts/train.py --config config.yaml
+python scripts/train.py --device mps --name my-run --set model.num_layers=2 --no-publish
 ```
+`--set SECTION.KEY=VALUE` overrides any config value; `--no-publish` keeps the served model.
 Each run writes `runs/{run_id}/` (config + results JSON) and `checkpoints/{run_id}/` (per-epoch
-checkpoints, `best_model.pt`, `tokenizer.json`). The best checkpoint and tokenizer are also copied
-to `checkpoints/best_model.pt` and `checkpoints/tokenizer.json`, which the API and eval use.
+checkpoints, `best_model.pt` with its architecture, `tokenizer.json`), evaluates the best epoch on
+the test split, and adds a row to `experiments/results_summary.csv` (ranked by validation loss).
+With `pip install mlflow` it also logs params and per-epoch losses to `mlruns/` (`mlflow ui`).
+Published runs are copied to `checkpoints/best_model.pt` and `checkpoints/tokenizer.json`, which
+the API and eval use.
 
 ### 3. Evaluation
 ```bash
 make eval    # python -m tiny_llm.eval.evaluator
 ```
-Writes `eval/eval_report.json`: test loss, perplexity and 5 sample generations.
+Writes `eval/eval_report.json`: test loss and perplexity, then answers to 200 test questions scored
+against the reference answers with BLEU-4, word-overlap F1 and (with `sentence-transformers`)
+embedding cosine similarity. With `transformers` installed, the same questions go to
+`distilgpt2` zero-shot as a baseline. It also writes `eval/rubric_sheet.csv` (20 answers) for hand
+scoring 1–5 on correctness, clarity and coherence; summarise it with
+`python -m tiny_llm.eval.evaluator --score-rubric eval/rubric_sheet.csv` (correct = correctness ≥ 4).
 
 ### 4. API Serving
 ```bash
@@ -151,14 +166,15 @@ Tiny-LLM/
 ├── tiny_llm/
 │   ├── config.py  constants.py  logging_config.py
 │   ├── models/                 # transformer.py, tokenizer.py (BPE)
-│   ├── data/                   # processor.py (demo data + splits), loader.py, validator.py
-│   ├── training/trainer.py     # Loop, warmup, clipping, early stopping, checkpoints
-│   ├── eval/evaluator.py       # Loss, perplexity, samples; CLI entry point
+│   ├── data/                   # downloader.py (Stack Exchange), processor.py, loader.py, validator.py
+│   ├── training/               # trainer.py (loop, warmup, early stopping), tracking.py (CSV + MLflow)
+│   ├── eval/                   # evaluator.py (CLI, baseline, rubric), metrics.py (BLEU, F1)
 │   ├── inference/              # model_loader.py, generator.py
 │   └── api/                    # server.py (FastAPI), schemas.py, metrics.py
 ├── frontend/app.py             # Streamlit UI
-├── tests/                      # test_model.py, test_api.py, test_data_pipeline.py
-└── .github/workflows/test.yml  # CI: lint (ruff) + tests
+├── experiments/results_summary.csv  # Every training run, ranked
+├── tests/                      # model, API, data pipeline, downloader, metrics
+└── .github/workflows/test.yml  # CI: ruff, black, pytest
 ```
 
 ## Status

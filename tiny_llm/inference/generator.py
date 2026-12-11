@@ -42,7 +42,9 @@ class Generator:
         if temperature <= 0:
             raise GenerationError("temperature must be greater than 0")
         model, tokenizer = self.loader.load()
-        input_ids = [tokenizer.special_tokens["<bos>"]] + tokenizer.encode(prompt)
+        # Same "Q: ...\nA:" format the model was trained on
+        qa_prompt = f"Q: {prompt.strip()}\nA:"
+        input_ids = [tokenizer.special_tokens["<bos>"]] + tokenizer.encode(qa_prompt)
         if len(input_ids) > model.context_length:
             raise GenerationError(
                 f"prompt is too long: {len(input_ids)} tokens, maximum is {model.context_length}"
@@ -59,7 +61,8 @@ class Generator:
                 eos_token_id=tokenizer.special_tokens["<eos>"],
             )
         latency_ms = (time.perf_counter() - start) * 1000
-        output = tokenizer.decode(generated_ids[0].tolist(), skip_special_tokens=True)
+        # Return the answer only, not the echoed prompt
+        output = tokenizer.decode(generated_ids[0, len(input_ids) :].tolist())
         return GenerationResult(
             output=output,
             prompt_tokens=len(input_ids),

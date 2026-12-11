@@ -35,6 +35,7 @@ class BPETokenizer:
         self.vocab: Dict[str, int] = self.special_tokens.copy()
         self.merges: List[Tuple[str, str]] = []
         self.is_trained = False
+        self._cache: Dict[str, List[int]] = {}
 
     def train(self, texts: List[str], num_merges: int = 2000):
         """
@@ -44,6 +45,7 @@ class BPETokenizer:
             texts: List of text documents to train on
             num_merges: Number of merge operations to perform
         """
+        self._cache = {}
         # Tokenize all texts into words
         all_words = []
         for text in texts:
@@ -118,6 +120,17 @@ class BPETokenizer:
                 i += 1
         return tuple(new_word)
 
+    def _word_ids(self, word: str) -> List[int]:
+        """Token IDs for one word, cached: applying every merge is the slow part."""
+        ids = self._cache.get(word)
+        if ids is None:
+            tokens: Tuple[str, ...] = tuple(word) + ("<end>",)  # same marker train() uses
+            for pair in self.merges:
+                tokens = self._merge_pair(tokens, pair)
+            unk = self.special_tokens["<unk>"]
+            ids = self._cache[word] = [self.vocab.get(t, unk) for t in tokens]
+        return ids
+
     def encode(self, text: str, add_special_tokens: bool = False) -> List[int]:
         """
         Encode text to token IDs.
@@ -138,32 +151,7 @@ class BPETokenizer:
         words = self.word_tokenizer.findall(text.lower())
 
         for word in words:
-            # Convert word to subword tokens
-            word_tokens = list(word) + ["<end>"]  # same word-end marker train() uses
-
-            # Apply learned merges
-            for pair in self.merges:
-                new_tokens = []
-                i = 0
-                while i < len(word_tokens):
-                    if (
-                        i < len(word_tokens) - 1
-                        and word_tokens[i] == pair[0]
-                        and word_tokens[i + 1] == pair[1]
-                    ):
-                        new_tokens.append(pair[0] + pair[1])
-                        i += 2
-                    else:
-                        new_tokens.append(word_tokens[i])
-                        i += 1
-                word_tokens = new_tokens
-
-            # Convert to IDs
-            for token in word_tokens:
-                if token in self.vocab:
-                    token_ids.append(self.vocab[token])
-                else:
-                    token_ids.append(self.special_tokens["<unk>"])
+            token_ids.extend(self._word_ids(word))
 
         if add_special_tokens:
             token_ids.append(self.special_tokens["<eos>"])
@@ -225,6 +213,7 @@ class BPETokenizer:
         self.vocab_size = data["vocab_size"]
         self.is_trained = data["is_trained"]
         self.reverse_special_tokens = {v: k for k, v in self.special_tokens.items()}
+        self._cache = {}
 
     def get_vocab_size(self) -> int:
         """Get vocabulary size."""

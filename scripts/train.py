@@ -15,9 +15,11 @@ import argparse
 import json
 import shutil
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import torch
+import yaml
 
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[1])
@@ -26,25 +28,48 @@ sys.path.insert(
 from tiny_llm.config import load_config
 from tiny_llm.constants import CHECKPOINT_DIR
 from tiny_llm.data import create_data_loaders, prepare_demo_dataset
+from tiny_llm.eval import Evaluator
 from tiny_llm.logging_config import TRAIN_LOGGER
 from tiny_llm.models import BPETokenizer, Transformer
 from tiny_llm.training import Trainer
+from tiny_llm.training.tracking import log_run
 
 
 def main():
     """Main training script."""
     parser = argparse.ArgumentParser(description="Train Tiny LLM")
     parser.add_argument("--config", type=str, default="config.yaml", help="Config file path")
-    parser.add_argument("--device", type=str, default="cpu", help="Device (cpu, cuda, mps)")
+    parser.add_argument("--device", help="cpu, cuda or mps (default: training.device in config)")
+    parser.add_argument("--name", default="", help="Label for this run in the results summary")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="SECTION.KEY=VALUE",
+        help="Override a config value, e.g. --set model.num_layers=2 (repeatable)",
+    )
+    parser.add_argument(
+        "--no-publish",
+        action="store_true",
+        help="Don't copy this run's best model to checkpoints/ (keep the served model)",
+    )
     args = parser.parse_args()
 
     # Load config
     config = load_config(args.config)
+    for item in args.set:
+        key, value = item.split("=", 1)
+        section, field = key.split(".", 1)
+        if not hasattr(getattr(config, section), field):
+            parser.error(f"unknown config key: {key}")
+        setattr(getattr(config, section), field, yaml.safe_load(value))
     TRAIN_LOGGER.info(f"Loaded config from {args.config}")
     TRAIN_LOGGER.info(f"Model: {config.model.num_layers} layers, {config.model.embedding_dim} dims")
     TRAIN_LOGGER.info(
         f"Training: {config.training.epochs} epochs, lr={config.training.learning_rate}"
     )
+
+    args.device = args.device or config.training.device
 
     # Determine device
     if args.device == "mps" and torch.backends.mps.is_available():
@@ -73,29 +98,23 @@ def main():
     TRAIN_LOGGER.info("Initializing tokenizer...")
     tokenizer = BPETokenizer(vocab_size=config.model.vocab_size)
 
+    # Tokenizer sees the training split only, so val/test stay unseen
     texts = []
-    for split_name in ["train", "val", "test"]:
-        split_path = Path(config.data.processed_dir) / f"{split_name}.jsonl"
-        if split_path.exists():
-            with open(split_path, "r", encoding="utf-8") as handle:
-                for line in handle:
-                    if not line.strip():
-                        continue
-                    row = json.loads(line)
-                    texts.extend([row.get("question", ""), row.get("answer", "")])
+    with open(train_path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                row = json.loads(line)
+                texts.extend([row.get("question", ""), row.get("answer", "")])
 
-    if not texts:
-        texts = ["quantum computing", "qubits and entanglement", "superposition and measurement"]
-
-    tokenizer.train(texts, num_merges=max(64, min(512, config.model.vocab_size - 100)))
+    tokenizer.train(texts, num_merges=config.model.vocab_size)  # stops when the vocab is full
     TRAIN_LOGGER.info(f"Tokenizer vocab size: {tokenizer.get_vocab_size()}")
 
     # Create data loaders
     TRAIN_LOGGER.info("Creating data loaders...")
-    train_loader, val_loader, _ = create_data_loaders(
+    train_loader, val_loader, test_loader = create_data_loaders(
         str(train_path),
         str(val_path),
-        str(Path(config.data.processed_dir) / "test.jsonl"),
+        str(test_path),
         tokenizer,
         batch_size=config.training.batch_size,
         context_length=config.model.context_length,
@@ -126,16 +145,28 @@ def main():
         config=config.training,
         device=device,
         log_every=config.experiment_tracking.log_metrics_every,
+        model_config=asdict(config.model),
     )
 
     # Train
     results = trainer.train()
 
-    # Publish artifacts where the API and `make eval` look by default
     tokenizer.save(str(trainer.checkpoint_dir / "tokenizer.json"))
-    shutil.copy(trainer.checkpoint_dir / "tokenizer.json", CHECKPOINT_DIR / "tokenizer.json")
-    shutil.copy(results["best_checkpoint"], CHECKPOINT_DIR / "best_model.pt")
-    TRAIN_LOGGER.info(f"Published best checkpoint and tokenizer to {CHECKPOINT_DIR}")
+
+    # Test perplexity of the best (not the last) epoch
+    best = torch.load(results["best_checkpoint"], map_location=device, weights_only=False)
+    model.load_state_dict(best["model_state_dict"])
+    _, test_ppl = Evaluator(model, device=device).compute_loss_and_perplexity(test_loader)
+    results["test_perplexity"] = test_ppl
+    TRAIN_LOGGER.info(f"Test perplexity (best epoch): {test_ppl:.2f}")
+
+    log_run(results, config, trainer.train_losses, trainer.val_losses, args.name, test_ppl)
+
+    if not args.no_publish:
+        # Where the API and `make eval` look by default
+        shutil.copy(trainer.checkpoint_dir / "tokenizer.json", CHECKPOINT_DIR / "tokenizer.json")
+        shutil.copy(results["best_checkpoint"], CHECKPOINT_DIR / "best_model.pt")
+        TRAIN_LOGGER.info(f"Published best checkpoint and tokenizer to {CHECKPOINT_DIR}")
 
     TRAIN_LOGGER.info("Training complete!")
     TRAIN_LOGGER.info(f"Results: {json.dumps(results, indent=2)}")

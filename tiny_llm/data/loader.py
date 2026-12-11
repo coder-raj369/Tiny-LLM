@@ -4,7 +4,7 @@ Data loading utilities for Tiny LLM.
 
 import json
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 import torch
 from torch.utils.data import DataLoader, Dataset
@@ -37,8 +37,9 @@ class TinyLLMDataset(Dataset):
         self.context_length = context_length
         self.samples = []
 
-        # Load data
+        # Load data and tokenize once; re-encoding every epoch dominates training time
         self._load_data(max_length)
+        self.token_ids = [self._encode(sample) for sample in self.samples]
 
     def _load_data(self, max_length: Optional[int] = None):
         """Load JSONL data from file."""
@@ -60,25 +61,18 @@ class TinyLLMDataset(Dataset):
     def __len__(self) -> int:
         return len(self.samples)
 
-    def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
-        """
-        Get a single sample.
-
-        Returns:
-            Dict with 'input_ids' and 'labels' tensors
-        """
-        sample = self.samples[idx]
-
-        # Combine question and answer
+    def _encode(self, sample: Dict) -> List[int]:
         if "question" in sample and "answer" in sample:
             text = f"Q: {sample['question']}\nA: {sample['answer']}"
         elif "text" in sample:
             text = sample["text"]
         else:
             raise ValueError(f"Sample missing text fields: {sample.keys()}")
+        return self.tokenizer.encode(text, add_special_tokens=True)
 
-        # Tokenize
-        token_ids = self.tokenizer.encode(text, add_special_tokens=True)
+    def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
+        """Return a dict with 'input_ids' and 'labels' tensors."""
+        token_ids = self.token_ids[idx]
 
         # Truncate or pad
         if len(token_ids) > self.context_length:
@@ -89,10 +83,12 @@ class TinyLLMDataset(Dataset):
             )
 
         input_ids = torch.tensor(token_ids, dtype=torch.long)
-        labels = input_ids.clone()
 
-        # Mask padding tokens in labels (don't compute loss on padding)
-        labels[input_ids == self.tokenizer.special_tokens["<pad>"]] = -100
+        # Next-token targets: position t predicts token t+1; the last position has none
+        labels = torch.full_like(input_ids, -100)
+        labels[:-1] = input_ids[1:]
+        # Don't compute loss on padding
+        labels[labels == self.tokenizer.special_tokens["<pad>"]] = -100
 
         return {
             "input_ids": input_ids,

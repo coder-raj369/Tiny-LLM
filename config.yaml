@@ -89,7 +89,7 @@ evaluation:
 experiment_tracking:
   # MLflow Configuration
   backend: "mlflow"  # "mlflow" or "json"
-  tracking_uri: "file://./mlruns"
+  tracking_uri: "mlruns"
   experiment_name: "tiny_llm_v1"
   
   # Logging
