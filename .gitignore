@@ -86,4 +86,4 @@ mlruns/
 tmp/
 temp/
 *.tmp
-eval/
+/eval/  # eval reports at the repo root only, not tiny_llm/eval/
