@@ -72,18 +72,7 @@ Outputs:
 
 ### 4. Evaluate
 ```bash
-python -c "
-from tiny_llm.eval import Evaluator
-from tiny_llm.data import create_data_loaders
-from tiny_llm.models import Transformer, BPETokenizer
-import torch
-
-# Load model and evaluate
-model = Transformer()
-model.load_state_dict(torch.load('checkpoints/{run_id}/best_model.pt')['model_state_dict'])
-evaluator = Evaluator(model, device='cpu')
-# ... evaluate on test set
-"
+make eval  # writes eval/eval_report.json
 ```
 
 ### 5. Run Tests

@@ -43,7 +43,7 @@ class Generator:
         if temperature <= 0:
             raise GenerationError("temperature must be greater than 0")
         model, tokenizer = self.loader.load()
-        input_ids = tokenizer.encode(prompt, add_special_tokens=True)
+        input_ids = [tokenizer.special_tokens["<bos>"]] + tokenizer.encode(prompt)
         if len(input_ids) > model.context_length:
             raise GenerationError(
                 f"prompt is too long: {len(input_ids)} tokens, maximum is {model.context_length}"

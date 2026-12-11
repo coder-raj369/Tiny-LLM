@@ -144,7 +144,7 @@ class BPETokenizer:
         
         for word in words:
             # Convert word to subword tokens
-            word_tokens = list(word)
+            word_tokens = list(word) + ["<end>"]  # same word-end marker train() uses
             
             # Apply learned merges
             for pair in self.merges:
