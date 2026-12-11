@@ -10,17 +10,15 @@ from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from tiny_llm.api.schemas import GenerateRequest, GenerateResponse, HealthResponse
 from tiny_llm.api.metrics import APIMetrics
+from tiny_llm.api.schemas import GenerateRequest, GenerateResponse, HealthResponse
 from tiny_llm.config import load_config
 from tiny_llm.inference import GenerationError, Generator, ModelLoader
 
 LOGGER = logging.getLogger("tiny_llm.api")
 CONFIG = load_config()
 
-CHECKPOINT_PATH = os.getenv(
-    "TINY_LLM_CHECKPOINT", str(Path("checkpoints") / "best_model.pt")
-)
+CHECKPOINT_PATH = os.getenv("TINY_LLM_CHECKPOINT", str(Path("checkpoints") / "best_model.pt"))
 TOKENIZER_PATH = os.getenv("TINY_LLM_TOKENIZER", str(Path("checkpoints") / "tokenizer.json"))
 DEVICE = os.getenv("TINY_LLM_DEVICE", CONFIG.training.device)
 
@@ -46,12 +44,15 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         except Exception:
             metrics.observe(request.url.path, 500, (time.perf_counter() - start) * 1000)
             raise
-        metrics.observe(request.url.path, response.status_code, (time.perf_counter() - start) * 1000)
+        metrics.observe(
+            request.url.path, response.status_code, (time.perf_counter() - start) * 1000
+        )
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Cache-Control"] = "no-store"
         return response
+
 
 app = FastAPI(
     title="Tiny LLM Quantum Computing API",
@@ -106,7 +107,9 @@ def generate(request: GenerateRequest, http_request: Request) -> GenerateRespons
             top_k=request.top_k,
         )
     except GenerationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except Exception as exc:
         LOGGER.exception(
             "Inference failed request_id=%s client=%s",

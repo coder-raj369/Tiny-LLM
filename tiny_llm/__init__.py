@@ -7,6 +7,6 @@ __version__ = "0.1.0"
 __author__ = "Raj Pandit"
 
 # Package-level imports (optional, for convenience)
-from tiny_llm.config import load_config, TrainConfig, ModelConfig
+from tiny_llm.config import ModelConfig, TrainConfig, load_config
 
 __all__ = ["load_config", "TrainConfig", "ModelConfig"]

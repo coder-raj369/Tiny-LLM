@@ -5,10 +5,9 @@ Sets up structured logging for all modules.
 
 import logging
 import sys
-from pathlib import Path
 from typing import Optional
 
-from tiny_llm.constants import LOGS_DIR, LOG_FORMAT
+from tiny_llm.constants import LOG_FORMAT, LOGS_DIR
 
 
 def setup_logging(
@@ -18,26 +17,26 @@ def setup_logging(
 ) -> logging.Logger:
     """
     Set up a logger for a module.
-    
+
     Args:
         name: Logger name (usually __name__)
         level: Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
         log_file: Optional file to log to (in logs/ directory)
-    
+
     Returns:
         Configured logger instance.
     """
     logger = logging.getLogger(name)
     logger.setLevel(getattr(logging, level.upper()))
-    
+
     # Formatter
     formatter = logging.Formatter(LOG_FORMAT)
-    
+
     # Console handler (always)
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
-    
+
     # File handler (optional)
     if log_file:
         log_path = LOGS_DIR / log_file
@@ -45,7 +44,7 @@ def setup_logging(
         file_handler = logging.FileHandler(log_path)
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
-    
+
     return logger
 
 
