@@ -8,23 +8,22 @@ import json
 import math
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from tiny_llm.logging_config import EVAL_LOGGER
-from tiny_llm.constants import PROCESSED_DATA_DIR
 
 
 class Evaluator:
     """Evaluator for model performance."""
-    
+
     def __init__(self, model: nn.Module, device: str = "cpu"):
         """
         Initialize evaluator.
-        
+
         Args:
             model: Model to evaluate
             device: Device to use
@@ -33,41 +32,41 @@ class Evaluator:
         self.device = torch.device(device)
         self.model.to(self.device)
         self.model.eval()
-        
+
         self.criterion = nn.CrossEntropyLoss(ignore_index=-100)
-    
+
     @torch.no_grad()
     def compute_loss_and_perplexity(self, dataloader: DataLoader) -> Tuple[float, float]:
         """
         Compute loss and perplexity on a dataset.
-        
+
         Args:
             dataloader: Data loader to evaluate on
-        
+
         Returns:
             (loss, perplexity)
         """
         total_loss = 0.0
         num_batches = 0
-        
+
         for batch in dataloader:
             input_ids = batch["input_ids"].to(self.device)
             labels = batch["labels"].to(self.device)
-            
+
             logits = self.model(input_ids)
             loss = self.criterion(
                 logits.view(-1, logits.size(-1)),
                 labels.view(-1),
             )
-            
+
             total_loss += loss.item()
             num_batches += 1
-        
+
         avg_loss = total_loss / num_batches
         perplexity = math.exp(avg_loss)
-        
+
         return avg_loss, perplexity
-    
+
     @torch.no_grad()
     def generate_sample_predictions(
         self,
@@ -106,43 +105,43 @@ class Evaluator:
     ) -> Dict:
         """
         Generate comprehensive evaluation report.
-        
+
         Args:
             test_dataloader: Test set data loader
             tokenizer: Tokenizer instance
             test_prompts: Optional list of prompts for sample generation
             output_path: Path to save report
-        
+
         Returns:
             Evaluation report dictionary
         """
         EVAL_LOGGER.info("Generating evaluation report...")
-        
+
         # Compute metrics
         test_loss, test_perplexity = self.compute_loss_and_perplexity(test_dataloader)
-        
+
         report = {
             "test_loss": test_loss,
             "test_perplexity": test_perplexity,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
         }
-        
+
         # Generate samples
         if test_prompts:
             samples = self.generate_sample_predictions(tokenizer, test_prompts)
             report["sample_predictions"] = samples
-        
+
         # Save report
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        
+
         with open(output_path, "w") as f:
             json.dump(report, f, indent=2)
-        
+
         EVAL_LOGGER.info(f"Evaluation report saved to {output_path}")
         EVAL_LOGGER.info(f"Test Loss: {test_loss:.4f}")
         EVAL_LOGGER.info(f"Test Perplexity: {test_perplexity:.4f}")
-        
+
         return report
 
 
@@ -205,7 +204,12 @@ def write_rubric_sheet(rows: List[Dict], rubric: List[str], path: Path) -> None:
         writer = csv.DictWriter(f, fieldnames=RUBRIC_FIELDS + list(rubric))
         writer.writeheader()
         for r in rows:
-            writer.writerow({**{k: r.get(k, "") for k in RUBRIC_FIELDS}, "reference": r.get("answer", r.get("reference", ""))})
+            writer.writerow(
+                {
+                    **{k: r.get(k, "") for k in RUBRIC_FIELDS},
+                    "reference": r.get("answer", r.get("reference", "")),
+                }
+            )
 
 
 def score_rubric_sheet(path: Path, rubric: List[str], correct_threshold: int = 4) -> Dict:
