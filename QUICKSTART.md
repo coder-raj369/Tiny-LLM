@@ -51,18 +51,16 @@ pip install -r requirements.txt
 ```
 
 ### 2. Prepare Training Data
-You need to create: `data/processed/train.jsonl`, `data/processed/val.jsonl`, `data/processed/test.jsonl`
-
-Each line: `{"question": "...", "answer": "..."}`
-
-Example:
-```json
-{"question": "What is quantum entanglement?", "answer": "Quantum entanglement is a phenomenon where two or more particles become correlated..."}
+```bash
+make data-download   # Quantum Computing Stack Exchange dump (~30 MB, CC BY-SA 4.0)
+make data-process    # -> data/processed/{train,val,test}.jsonl (6,148 / 1,317 / 1,319 pairs)
 ```
+To use your own data instead, put `{"question": "...", "answer": "..."}` lines in
+`data/raw/qa_pairs.jsonl` and run `make data-process`.
 
 ### 3. Train the Model
 ```bash
-python scripts/train.py --config config.yaml --device cpu
+python scripts/train.py --config config.yaml --device mps   # ~18 min on an M2
 # Or: make train
 ```
 

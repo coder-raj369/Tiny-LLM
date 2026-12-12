@@ -12,6 +12,7 @@ def main() -> None:
     parser.add_argument("--url", default="http://localhost:8000/api/v1/generate")
     parser.add_argument("--requests", type=int, default=10)
     parser.add_argument("--timeout", type=float, default=10.0)
+    parser.add_argument("--max-tokens", type=int, default=32)
     args = parser.parse_args()
     if args.requests < 1:
         raise SystemExit("--requests must be at least 1")
@@ -21,7 +22,7 @@ def main() -> None:
         start = time.perf_counter()
         response = requests.post(
             args.url,
-            json={"prompt": "What is a qubit?", "max_tokens": 32, "temperature": 0.8},
+            json={"prompt": "What is a qubit?", "max_tokens": args.max_tokens, "temperature": 0.8},
             timeout=args.timeout,
             headers={"X-Request-ID": f"benchmark-{index}"},
         )

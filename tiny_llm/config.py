@@ -78,7 +78,7 @@ class ExperimentConfig:
     """Experiment tracking configuration."""
 
     backend: str = "mlflow"
-    tracking_uri: str = "file://./mlruns"
+    tracking_uri: str = "mlruns"
     experiment_name: str = "tiny_llm_v1"
     log_metrics_every: int = 100
     log_params: bool = True

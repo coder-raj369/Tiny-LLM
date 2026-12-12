@@ -273,5 +273,44 @@ class DataProcessor:
         return stats
 
 
+def process_raw_pairs(
+    raw_path: str | Path,
+    output_dir: str | Path = "data/processed",
+    seed: int = 42,
+    train_ratio: float = 0.7,
+    val_ratio: float = 0.15,
+    test_ratio: float = 0.15,
+) -> Dict[str, Path]:
+    """Filter, dedupe and split raw Q&A pairs (JSONL) into train/val/test files."""
+    pairs = DataProcessor.load_qa_pairs(str(raw_path))
+    pairs, _ = DataProcessor.filter_invalid_pairs(
+        pairs, min_length=10, max_question_length=300, max_answer_length=1000
+    )
+    pairs, _ = DataProcessor.remove_duplicates(pairs)
+    splits = DataProcessor.split_data(pairs, train_ratio, val_ratio, test_ratio, seed=seed)
+    created = {}
+    for name, rows in zip(["train", "val", "test"], splits):
+        created[name] = Path(output_dir) / f"{name}.jsonl"
+        DataProcessor.save_qa_pairs(rows, str(created[name]))
+    return created
+
+
+def main() -> None:
+    """Process data/raw/qa_pairs.jsonl if it exists (make data-download), else write demo data."""
+    from tiny_llm.config import load_config
+    from tiny_llm.constants import RAW_DATA_DIR
+
+    cfg = load_config()
+    raw = RAW_DATA_DIR / "qa_pairs.jsonl"
+    if raw.exists():
+        d = cfg.data
+        process_raw_pairs(
+            raw, d.processed_dir, cfg.training.seed, d.train_ratio, d.val_ratio, d.test_ratio
+        )
+    else:
+        DATA_LOGGER.warning(f"{raw} not found (run `make data-download`); writing demo data")
+        prepare_demo_dataset(cfg.data.processed_dir, seed=cfg.training.seed)
+
+
 if __name__ == "__main__":
-    prepare_demo_dataset()
+    main()

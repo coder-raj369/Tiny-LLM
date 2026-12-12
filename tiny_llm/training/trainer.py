@@ -5,7 +5,7 @@ Main training loop for Tiny LLM.
 import json
 import time
 from datetime import datetime
-from typing import Dict
+from typing import Dict, Optional
 
 import torch
 import torch.nn as nn
@@ -28,6 +28,7 @@ class Trainer:
         config: TrainConfig,
         device: str = "cpu",
         log_every: int = 100,
+        model_config: Optional[Dict] = None,
     ):
         """
         Initialize trainer.
@@ -45,6 +46,7 @@ class Trainer:
         self.config = config
         self.device = torch.device(device)
         self.log_every = log_every
+        self.model_config = model_config  # saved in checkpoints so loaders can rebuild the model
 
         # Move model to device
         self.model.to(self.device)
@@ -176,6 +178,7 @@ class Trainer:
             "train_loss": self.train_losses[-1] if self.train_losses else None,
             "val_loss": self.val_losses[-1] if self.val_losses else None,
             "config": self.config.__dict__,
+            "model_config": self.model_config,
         }
 
         torch.save(checkpoint, checkpoint_path)

@@ -1,4 +1,4 @@
-.PHONY: help setup install install-dev lint format test train eval serve clean data-process
+.PHONY: help setup install install-dev lint format test train eval serve clean data-download data-process
 
 help:
 	@echo "Tiny LLM - Production ML Project"
@@ -16,7 +16,8 @@ help:
 	@echo "  make test               - Run pytest suite"
 	@echo ""
 	@echo "Data & Training:"
-	@echo "  make data-process       - Write the demo dataset to data/processed"
+	@echo "  make data-download      - Download Quantum Computing Stack Exchange Q&A (~30 MB)"
+	@echo "  make data-process       - Filter, dedupe and split into data/processed (demo data if none)"
 	@echo "  make train              - Train the model (full pipeline)"
 	@echo "  make eval               - Evaluate model on test set"
 	@echo ""
@@ -49,6 +50,9 @@ format:
 
 test:
 	python -m pytest tests/ -v --cov=tiny_llm --cov-report=term-missing
+
+data-download:
+	python -m tiny_llm.data.downloader
 
 data-process:
 	python -m tiny_llm.data.processor

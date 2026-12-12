@@ -56,6 +56,9 @@ class ModelLoader:
             map_location=self.device,
             weights_only=False,
         )
+        # Architecture saved by training wins over the config passed in
+        if checkpoint.get("model_config"):
+            self.model_config = ModelConfig(**checkpoint["model_config"])
         self.model = Transformer(
             vocab_size=self.model_config.vocab_size,
             embedding_dim=self.model_config.embedding_dim,
