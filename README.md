@@ -281,9 +281,10 @@ make frontend  # UI on localhost:8501
 ```
 
 ### Docker
+The image holds the code, not the model: train first (`make train`), then mount `checkpoints/`.
 ```bash
 docker build -t tiny-llm .
-docker run -p 8000:8000 tiny-llm
+docker run -p 8000:8000 -v "$(pwd)/checkpoints:/app/checkpoints:ro" tiny-llm
 ```
 
 ### Docker Compose (API + Streamlit)

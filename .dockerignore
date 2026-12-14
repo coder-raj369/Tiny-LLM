@@ -15,6 +15,9 @@ runs/
 logs/
 checkpoints/
 mlruns/
+# Raw/processed data and eval reports are not needed to serve the model
+data/
+eval/
 
 # Keep local source files but exclude bulky generated files.
 **/.ipynb_checkpoints
